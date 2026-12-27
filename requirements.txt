@@ -1,0 +1,6 @@
+google-adk
+litellm
+pydantic
+openmeteo-requests
+requests
+pytest
