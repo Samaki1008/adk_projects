@@ -1,4 +1,4 @@
-# adk_projects
+# ADK PROJECTS
 Learning google adk for agent developement
 
 1) Weather Agent
