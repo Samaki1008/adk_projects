@@ -11,15 +11,22 @@ load_dotenv()
 MODEL_NAME = os.getenv("MODEL_NAME", "gemini-3.5-flash")
 NO_DATA_FLAG = "NO_DATA_FOUND"
 
-def skip_if_no_research_data(callback_context: CallbackContext)->Optional[types.Content]:
-    research_data = callback_context.state.get("research_data", "")
+def validate_research_data(callback_context: CallbackContext)->Optional[types.Content]:
+    required_keys = [
+        "benefits_data",
+        "risks_data",
+        "trends_data"
+    ]
 
-    if not research_data or NO_DATA_FLAG in research_data:
-        return types.Content(
-            role="model",
-            parts=[types.Part(text='pipeline halted: insufficient research data')]
-        )
+    for key in required_keys:
+        research_data = callback_context.state.get(key)
+        if not research_data or NO_DATA_FLAG in str(research_data):
+            return types.Content(
+                role="model",
+                parts=[types.Part(text=f"Insufficient research data: {key}")]
+            )
     return None
+
 
 benefits_agent = LlmAgent(
     model=MODEL_NAME,
@@ -36,6 +43,9 @@ benefits_agent = LlmAgent(
         - Avoid fabricated statistics.
         - Do not claim to have performed live web research.
         - If the topic is missing, indicate that it is required.
+        If the topic is missing or you have insufficient
+        knowledge to provide meaningful findings, return
+        exactly NO_DATA_FOUND.
         ** Topic name by the user **
         Output format:
         Topic:
@@ -44,7 +54,8 @@ benefits_agent = LlmAgent(
         - Finding 2
         - Finding 3
     """,
-    output_key="benefits_data"
+    output_key="benefits_data",
+    before_agent_callback=validate_research_data
 
 )
 
@@ -57,8 +68,12 @@ risk_agent = LlmAgent(
     - Identify implementation challenges.
     - Identify technical and business risks.
     - Suggest risk mitigation strategies.
+    If the topic is missing or you have insufficient
+        knowledge to provide meaningful findings, return
+        exactly NO_DATA_FOUND.
     """,
-    output_key="risks_data"
+    output_key="risks_data",
+    before_agent_callback=validate_research_data
 )
 
 trends_agent = LlmAgent(
@@ -70,8 +85,12 @@ trends_agent = LlmAgent(
         - Identify emerging technologies.
         - Identify future opportunities.
         - Distinguish predictions from established facts.
+        If the topic is missing or you have insufficient
+        knowledge to provide meaningful findings, return
+        exactly NO_DATA_FOUND.
     """,
-    output_key="trends_data"
+    output_key="trends_data",
+    before_agent_callback=validate_research_data
 )
 
 join_analysis = JoinNode(name="join_analysis")
@@ -132,7 +151,7 @@ root_agent = LlmAgent(
     description="Handles greetings and invokes the parallel research workflow.",
     instruction="""You are a helpful research assistant.
         - If the user greets you or asks what you can do, respond politely and ask for a topic. Do NOT call parallel_research_agent.
-        - Once the user provides a topic, call `parallel_research_agent`.
+        - Once the user provides a topic, call `parallelResearchAgent`.
         - If the workflow halts due to insufficient data, inform the user and ask for another topic.
         """,
     tools=[research_workflow]
